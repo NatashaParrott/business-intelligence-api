@@ -4,7 +4,10 @@ import helmet from "helmet";
 import cors from "cors";
 import { authenticate } from "./middleware/authenticate.js";
 import companiesHouseRoutes from "./routes/companiesHouse.js";
-import { searchInsolvencyNotices } from "./services/gazette.js";
+import {
+  searchInsolvencyNotices,
+  getCompanyNoticeTimeline
+} from "./services/gazette.js";
 
 const app = express();
 
@@ -33,7 +36,7 @@ app.get("/v1/test", (req, res) => {
 // Companies House
 app.use("/v1/companies", companiesHouseRoutes);
 
-// The Gazette insolvency notices
+// The Gazette insolvency notices search
 app.get("/v1/gazette/insolvency", async (req, res) => {
   try {
     const companyNumber = req.query.companyNumber;
@@ -68,13 +71,48 @@ app.get("/v1/gazette/insolvency", async (req, res) => {
     });
 
   } catch (error) {
-    console.error("The Gazette error:", error.message);
+    console.error("The Gazette search error:", error.message);
 
     res.status(502).json({
       error: "Unable to retrieve Gazette notices"
     });
   }
 });
+
+// The Gazette company notice timeline
+app.get(
+  "/v1/gazette/company/:companyNumber/timeline",
+  async (req, res) => {
+    try {
+      const { companyNumber } = req.params;
+
+      const page = Math.max(1, Number(req.query.page) || 1);
+      const pageSize = Math.min(
+        100,
+        Math.max(1, Number(req.query.pageSize) || 10)
+      );
+
+      const timeline = await getCompanyNoticeTimeline({
+        companyNumber,
+        page,
+        pageSize
+      });
+
+      res.json({
+        success: true,
+        source: "The Gazette",
+        data: timeline
+      });
+
+    } catch (error) {
+      console.error("The Gazette timeline error:", error.message);
+
+      res.status(502).json({
+        error: "Unable to retrieve the company notice timeline"
+      });
+    }
+  }
+);
 
 const PORT = process.env.PORT || 3000;
 
