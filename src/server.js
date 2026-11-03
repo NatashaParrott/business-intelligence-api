@@ -2,13 +2,17 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { Readable } from "node:stream";
 import { createInterface } from "node:readline";
+
 import { authenticate } from "./middleware/authenticate.js";
 import companiesHouseRoutes from "./routes/companiesHouse.js";
+
 import {
   searchInsolvencyNotices,
   getCompanyNoticeTimeline
 } from "./services/gazette.js";
+
 import { connectToCompanyStream } from "./services/companiesHouseStream.js";
 import { normalizeCompanyEvent } from "./services/streamProcessor.js";
 
@@ -52,6 +56,9 @@ app.get("/v1/companies/stream", async (req, res) => {
       throw new Error("Companies House returned an empty stream");
     }
 
+    // Convert the web stream into a Node.js readable stream.
+    const nodeStream = Readable.fromWeb(upstream.body);
+
     res.status(200);
     res.setHeader("Content-Type", "application/x-ndjson");
     res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -63,11 +70,13 @@ app.get("/v1/companies/stream", async (req, res) => {
     res.on("close", () => {
       if (!res.writableEnded) {
         controller.abort();
+        nodeStream.destroy();
       }
     });
 
+    // Read incoming events one line at a time.
     const reader = createInterface({
-      input: upstream.body,
+      input: nodeStream,
       crlfDelay: Infinity
     });
 
@@ -76,6 +85,7 @@ app.get("/v1/companies/stream", async (req, res) => {
         break;
       }
 
+      // Ignore blank heartbeat lines.
       if (!line.trim()) {
         continue;
       }
@@ -88,7 +98,7 @@ app.get("/v1/companies/stream", async (req, res) => {
 
       } catch (error) {
         console.error(
-          "Unable to process Companies House event:",
+          "Companies House event processing error:",
           error.message
         );
       }
