@@ -24,14 +24,10 @@ export async function getCompany(companyNumber) {
     }
   );
 
-  if (response.status === 404) {
-    return null;
-  }
+  if (response.status === 404) return null;
 
   if (!response.ok) {
-    throw new Error(
-      `Companies House returned status ${response.status}`
-    );
+    throw new Error(`Companies House returned status ${response.status}`);
   }
 
   return response.json();
@@ -61,9 +57,7 @@ export async function getCompanyOfficers(companyNumber) {
   );
 
   if (!response.ok) {
-    throw new Error(
-      `Companies House returned status ${response.status}`
-    );
+    throw new Error(`Companies House returned status ${response.status}`);
   }
 
   return response.json();
@@ -92,14 +86,10 @@ export async function getCompanyPSC(companyNumber) {
     }
   );
 
-  if (response.status === 404) {
-    return null;
-  }
+  if (response.status === 404) return null;
 
   if (!response.ok) {
-    throw new Error(
-      `Companies House returned status ${response.status}`
-    );
+    throw new Error(`Companies House returned status ${response.status}`);
   }
 
   return response.json();
@@ -128,14 +118,42 @@ export async function getCompanyFilingHistory(companyNumber) {
     }
   );
 
-  if (response.status === 404) {
-    return null;
-  }
+  if (response.status === 404) return null;
 
   if (!response.ok) {
-    throw new Error(
-      `Companies House returned status ${response.status}`
-    );
+    throw new Error(`Companies House returned status ${response.status}`);
+  }
+
+  return response.json();
+}
+
+// Get company charges
+export async function getCompanyCharges(companyNumber) {
+  const apiKey = process.env.CH_REST_KEY;
+
+  if (!apiKey) {
+    throw new Error("Companies House API key is not configured");
+  }
+
+  const credentials = Buffer
+    .from(`${apiKey}:`)
+    .toString("base64");
+
+  const response = await fetch(
+    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/charges`,
+    {
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        Accept: "application/json"
+      },
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+
+  if (response.status === 404) return null;
+
+  if (!response.ok) {
+    throw new Error(`Companies House returned status ${response.status}`);
   }
 
   return response.json();
