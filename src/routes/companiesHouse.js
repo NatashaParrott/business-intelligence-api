@@ -1,7 +1,9 @@
+
 import express from "express";
 import {
   getCompany,
-  getCompanyOfficers
+  getCompanyOfficers,
+  getCompanyPSC
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -50,6 +52,26 @@ router.get("/:companyNumber/officers", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve company officers"
+    });
+  }
+});
+
+// Get Persons with Significant Control (PSC)
+router.get("/:companyNumber/psc", async (req, res) => {
+  try {
+    const psc = await getCompanyPSC(req.params.companyNumber);
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      data: psc
+    });
+
+  } catch (error) {
+    console.error("Companies House PSC error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve PSC information"
     });
   }
 });
