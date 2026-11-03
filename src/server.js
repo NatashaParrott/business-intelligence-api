@@ -1,8 +1,10 @@
+
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import { authenticate } from "./middleware/authenticate.js";
 import companiesHouseRoutes from "./routes/companiesHouse.js";
+import { searchInsolvencyNotices } from "./services/gazette.js";
 
 const app = express();
 
@@ -30,6 +32,49 @@ app.get("/v1/test", (req, res) => {
 
 // Companies House
 app.use("/v1/companies", companiesHouseRoutes);
+
+// The Gazette insolvency notices
+app.get("/v1/gazette/insolvency", async (req, res) => {
+  try {
+    const companyNumber = req.query.companyNumber;
+    const companyName = req.query.companyName;
+
+    if (!companyNumber && !companyName) {
+      return res.status(400).json({
+        error: "Please provide a companyName or companyNumber"
+      });
+    }
+
+    const searchParams = companyNumber
+      ? { companyNumber }
+      : { companyName };
+
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(req.query.pageSize) || 10)
+    );
+
+    const notices = await searchInsolvencyNotices({
+      ...searchParams,
+      page,
+      pageSize
+    });
+
+    res.json({
+      success: true,
+      source: "The Gazette",
+      data: notices
+    });
+
+  } catch (error) {
+    console.error("The Gazette error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve Gazette notices"
+    });
+  }
+});
 
 const PORT = process.env.PORT || 3000;
 
