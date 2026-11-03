@@ -4,7 +4,8 @@ import {
   getCompany,
   getCompanyOfficers,
   getCompanyPSC,
-  getCompanyFilingHistory
+  getCompanyFilingHistory,
+  getCompanyCharges
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -101,6 +102,28 @@ router.get("/:companyNumber/filing-history", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve filing history"
+    });
+  }
+});
+
+// Get company charges
+router.get("/:companyNumber/charges", async (req, res) => {
+  try {
+    const charges = await getCompanyCharges(
+      req.params.companyNumber
+    );
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      data: charges
+    });
+
+  } catch (error) {
+    console.error("Companies House charges error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve company charges"
     });
   }
 });
