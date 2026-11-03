@@ -3,7 +3,8 @@ import express from "express";
 import {
   getCompany,
   getCompanyOfficers,
-  getCompanyPSC
+  getCompanyPSC,
+  getCompanyFilingHistory
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -72,6 +73,34 @@ router.get("/:companyNumber/psc", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve PSC information"
+    });
+  }
+});
+
+// Get company filing history
+router.get("/:companyNumber/filing-history", async (req, res) => {
+  try {
+    const history = await getCompanyFilingHistory(
+      req.params.companyNumber
+    );
+
+    if (!history) {
+      return res.status(404).json({
+        error: "Filing history not found"
+      });
+    }
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      data: history
+    });
+
+  } catch (error) {
+    console.error("Companies House filing history error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve filing history"
     });
   }
 });
