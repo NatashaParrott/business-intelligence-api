@@ -1,6 +1,7 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { authenticate } from "./middleware/authenticate.js";
 
 const app = express();
 
@@ -8,11 +9,21 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json());
 
+// Public health check
 app.get("/health", (req, res) => {
   res.json({
     status: "online",
-    service: "Business Intelligence API",
-    message: "API gateway is running"
+    service: "Business Intelligence API"
+  });
+});
+
+// All API routes below this point require your API key
+app.use("/v1", authenticate);
+
+app.get("/v1/test", (req, res) => {
+  res.json({
+    success: true,
+    message: "Your API gateway is secure and working."
   });
 });
 
