@@ -2,7 +2,7 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import { Readable } from "node:stream";
+import { createInterface } from "node:readline";
 import { authenticate } from "./middleware/authenticate.js";
 import companiesHouseRoutes from "./routes/companiesHouse.js";
 import {
@@ -10,6 +10,7 @@ import {
   getCompanyNoticeTimeline
 } from "./services/gazette.js";
 import { connectToCompanyStream } from "./services/companiesHouseStream.js";
+import { normalizeCompanyEvent } from "./services/streamProcessor.js";
 
 const app = express();
 
@@ -35,8 +36,7 @@ app.get("/v1/test", (req, res) => {
   });
 });
 
-// Companies House live company information stream
-// This route must be registered before the general company routes.
+// Companies House processed live company events
 app.get("/v1/companies/stream", async (req, res) => {
   const controller = new AbortController();
 
@@ -53,42 +53,57 @@ app.get("/v1/companies/stream", async (req, res) => {
     }
 
     res.status(200);
-    res.setHeader(
-      "Content-Type",
-      upstream.headers.get("content-type") || "application/json"
-    );
+    res.setHeader("Content-Type", "application/x-ndjson");
     res.setHeader("Cache-Control", "no-cache, no-transform");
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no");
 
     res.flushHeaders();
 
-    // Stop the Companies House connection if the client disconnects.
     res.on("close", () => {
       if (!res.writableEnded) {
         controller.abort();
       }
     });
 
-    // Forward each incoming stream event to the gateway client.
-    const stream = Readable.fromWeb(upstream.body);
-
-    stream.on("error", (error) => {
-      console.error("Companies House stream error:", error.message);
-
-      if (!res.destroyed) {
-        res.destroy(error);
-      }
+    const reader = createInterface({
+      input: upstream.body,
+      crlfDelay: Infinity
     });
 
-    stream.pipe(res);
+    for await (const line of reader) {
+      if (controller.signal.aborted) {
+        break;
+      }
+
+      if (!line.trim()) {
+        continue;
+      }
+
+      try {
+        const record = JSON.parse(line);
+        const processedEvent = normalizeCompanyEvent(record);
+
+        res.write(`${JSON.stringify(processedEvent)}\n`);
+
+      } catch (error) {
+        console.error(
+          "Unable to process Companies House event:",
+          error.message
+        );
+      }
+    }
+
+    if (!res.destroyed) {
+      res.end();
+    }
 
   } catch (error) {
     if (controller.signal.aborted) {
       return;
     }
 
-    console.error("Companies House stream connection error:", error.message);
+    console.error("Companies House stream error:", error.message);
 
     if (!res.headersSent) {
       res.status(502).json({
@@ -96,7 +111,7 @@ app.get("/v1/companies/stream", async (req, res) => {
         message: error.message
       });
     } else if (!res.destroyed) {
-      res.destroy(error);
+      res.end();
     }
   }
 });
