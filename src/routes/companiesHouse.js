@@ -5,7 +5,8 @@ import {
   getCompanyOfficers,
   getCompanyPSC,
   getCompanyFilingHistory,
-  getCompanyCharges
+  getCompanyCharges,
+  getCompanyInsolvency
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -124,6 +125,28 @@ router.get("/:companyNumber/charges", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve company charges"
+    });
+  }
+});
+
+// Get company insolvency information
+router.get("/:companyNumber/insolvency", async (req, res) => {
+  try {
+    const insolvency = await getCompanyInsolvency(
+      req.params.companyNumber
+    );
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      data: insolvency
+    });
+
+  } catch (error) {
+    console.error("Companies House insolvency error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve insolvency information"
     });
   }
 });
