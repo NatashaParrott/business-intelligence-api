@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import { authenticate } from "./middleware/authenticate.js";
+import companiesHouseRoutes from "./routes/companiesHouse.js";
 
 const app = express();
 
@@ -17,7 +18,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-// All API routes below this point require your API key
+// Secure API routes
 app.use("/v1", authenticate);
 
 app.get("/v1/test", (req, res) => {
@@ -26,6 +27,9 @@ app.get("/v1/test", (req, res) => {
     message: "Your API gateway is secure and working."
   });
 });
+
+// Companies House
+app.use("/v1/companies", companiesHouseRoutes);
 
 const PORT = process.env.PORT || 3000;
 
