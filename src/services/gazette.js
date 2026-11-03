@@ -14,12 +14,10 @@ export async function searchInsolvencyNotices({
   params.set("results-page-size", String(pageSize));
   params.set("sort-by", "latest-date");
 
-  if (companyName) {
-    params.set("text", companyName);
-  }
+  const searchTerm = companyNumber || companyName;
 
-  if (companyNumber) {
-    params.set("text", companyNumber);
+  if (searchTerm) {
+    params.set("text", searchTerm);
   }
 
   const url = `${BASE_URL}/insolvency/notice/data.json?${params.toString()}`;
@@ -36,4 +34,67 @@ export async function searchInsolvencyNotices({
   }
 
   return response.json();
+}
+
+// Convert Gazette notices into a chronological company timeline
+export async function getCompanyNoticeTimeline({
+  companyNumber,
+  companyName,
+  page = 1,
+  pageSize = 10
+} = {}) {
+  const results = await searchInsolvencyNotices({
+    companyNumber,
+    companyName,
+    page,
+    pageSize
+  });
+
+  const entries = Array.isArray(results.entry)
+    ? results.entry
+    : results.entry
+      ? [results.entry]
+      : [];
+
+  const timeline = entries.map((notice) => {
+    const noticeLinks = Array.isArray(notice.link)
+      ? notice.link
+      : [];
+
+    const officialLink = noticeLinks.find((link) =>
+      link["@href"] &&
+      /\/notice\/\d+$/.test(link["@href"])
+    );
+
+    const description = (notice.content || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    return {
+      noticeId: notice.id || null,
+      companyName: notice.title
+        ? notice.title.replace(/\/n/g, "").trim()
+        : companyName || null,
+      companyNumber: companyNumber || null,
+      noticeType: notice.category?.["@term"] || null,
+      noticeCode: notice["f:notice-code"] || null,
+      publishedDate: notice.published || null,
+      updatedDate: notice.updated || null,
+      status: notice["f:status"] || null,
+      description,
+      noticeUrl: officialLink?.["@href"] || null
+    };
+  });
+
+  return {
+    companyNumber: companyNumber || null,
+    companyName: companyName || null,
+    totalNotices: Number(results["f:total"] || 0),
+    currentPage: Number(results["f:page-number"] || page),
+    pageSize: Number(results["f:page-size"] || pageSize),
+    timeline
+  };
 }
