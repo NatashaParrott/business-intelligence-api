@@ -2,12 +2,14 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
+import { Readable } from "node:stream";
 import { authenticate } from "./middleware/authenticate.js";
 import companiesHouseRoutes from "./routes/companiesHouse.js";
 import {
   searchInsolvencyNotices,
   getCompanyNoticeTimeline
 } from "./services/gazette.js";
+import { connectToCompanyStream } from "./services/companiesHouseStream.js";
 
 const app = express();
 
@@ -33,7 +35,73 @@ app.get("/v1/test", (req, res) => {
   });
 });
 
-// Companies House
+// Companies House live company information stream
+// This route must be registered before the general company routes.
+app.get("/v1/companies/stream", async (req, res) => {
+  const controller = new AbortController();
+
+  try {
+    const timepoint = req.query.timepoint;
+
+    const upstream = await connectToCompanyStream({
+      timepoint,
+      signal: controller.signal
+    });
+
+    if (!upstream.body) {
+      throw new Error("Companies House returned an empty stream");
+    }
+
+    res.status(200);
+    res.setHeader(
+      "Content-Type",
+      upstream.headers.get("content-type") || "application/json"
+    );
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+
+    res.flushHeaders();
+
+    // Stop the Companies House connection if the client disconnects.
+    res.on("close", () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    });
+
+    // Forward each incoming stream event to the gateway client.
+    const stream = Readable.fromWeb(upstream.body);
+
+    stream.on("error", (error) => {
+      console.error("Companies House stream error:", error.message);
+
+      if (!res.destroyed) {
+        res.destroy(error);
+      }
+    });
+
+    stream.pipe(res);
+
+  } catch (error) {
+    if (controller.signal.aborted) {
+      return;
+    }
+
+    console.error("Companies House stream connection error:", error.message);
+
+    if (!res.headersSent) {
+      res.status(502).json({
+        error: "Unable to connect to the Companies House stream",
+        message: error.message
+      });
+    } else if (!res.destroyed) {
+      res.destroy(error);
+    }
+  }
+});
+
+// Companies House REST API
 app.use("/v1/companies", companiesHouseRoutes);
 
 // The Gazette insolvency notices search
