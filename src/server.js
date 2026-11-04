@@ -8,7 +8,8 @@ import companiesHouseRoutes from "./routes/companiesHouse.js";
 
 import {
   searchInsolvencyNotices,
-  getCompanyNoticeTimeline
+  getCompanyNoticeTimeline,
+  getRecentInsolvencyNotices
 } from "./services/gazette.js";
 
 const app = express();
@@ -37,6 +38,36 @@ app.get("/v1/test", (req, res) => {
 
 // Companies House REST API
 app.use("/v1/companies", companiesHouseRoutes);
+
+// The Gazette latest insolvency notices
+app.get("/v1/gazette/recent", async (req, res) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(req.query.pageSize) || 50)
+    );
+
+    const notices = await getRecentInsolvencyNotices({
+      page,
+      pageSize
+    });
+
+    res.json({
+      success: true,
+      source: "The Gazette",
+      data: notices
+    });
+
+  } catch (error) {
+    console.error("The Gazette recent notices error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve recent Gazette notices"
+    });
+  }
+});
 
 // The Gazette insolvency notices search
 app.get("/v1/gazette/insolvency", async (req, res) => {
