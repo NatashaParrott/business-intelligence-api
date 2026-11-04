@@ -114,24 +114,57 @@ export async function getRecentInsolvencyNotices({
   return fetchGazette(params);
 }
 
-// Retrieve company-related notices only
-// Notices without an identifiable company number are excluded
+// Retrieve company-related notices
+// Can retrieve one page or all available pages
 export async function getRecentCompanyNotices({
   page = 1,
   pageSize = 50,
   startPublishDate,
-  endPublishDate
+  endPublishDate,
+  allPages = false
 } = {}) {
-  const results = await getRecentInsolvencyNotices({
+  // Retrieve the requested first page
+  const firstPage = await getRecentInsolvencyNotices({
     page,
     pageSize,
     startPublishDate,
     endPublishDate
   });
 
-  const entries = getEntries(results);
+  let entries = getEntries(firstPage);
 
-  const companyNotices = entries
+  const totalNotices = Number(firstPage["f:total"] || 0);
+  const totalPages = Math.ceil(totalNotices / pageSize);
+
+  let pagesRetrieved = 1;
+
+  // Retrieve remaining pages when requested
+  if (allPages && totalPages > 1) {
+    for (let currentPage = page + 1; currentPage <= totalPages; currentPage++) {
+      const results = await getRecentInsolvencyNotices({
+        page: currentPage,
+        pageSize,
+        startPublishDate,
+        endPublishDate
+      });
+
+      entries = entries.concat(getEntries(results));
+      pagesRetrieved++;
+    }
+  }
+
+  // Remove duplicate notices using their Gazette ID
+  const uniqueEntries = Array.from(
+    new Map(
+      entries.map((notice) => [
+        notice.id || JSON.stringify(notice),
+        notice
+      ])
+    ).values()
+  );
+
+  // Keep notices with an identifiable company number
+  const companyNotices = uniqueEntries
     .map((notice) => {
       const description = cleanDescription(notice.content || "");
       const companyNumber = extractCompanyNumber(notice.content || "");
@@ -156,9 +189,11 @@ export async function getRecentCompanyNotices({
     .filter(Boolean);
 
   return {
-    currentPage: Number(results["f:page-number"] || page),
-    sourcePageSize: Number(results["f:page-size"] || pageSize),
-    sourceTotalNotices: Number(results["f:total"] || 0),
+    currentPage: allPages ? null : page,
+    pagesRetrieved,
+    totalPages,
+    sourcePageSize: pageSize,
+    sourceTotalNotices: totalNotices,
     returnedCompanyNotices: companyNotices.length,
     companyNotices
   };
