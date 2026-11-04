@@ -29,6 +29,7 @@ app.get("/health", (req, res) => {
 // Secure API routes
 app.use("/v1", authenticate);
 
+// API authentication test
 app.get("/v1/test", (req, res) => {
   res.json({
     success: true,
@@ -40,6 +41,7 @@ app.get("/v1/test", (req, res) => {
 app.use("/v1/companies", companiesHouseRoutes);
 
 // The Gazette latest insolvency notices
+// Supports publication date filtering
 app.get("/v1/gazette/recent", async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -49,9 +51,14 @@ app.get("/v1/gazette/recent", async (req, res) => {
       Math.max(1, Number(req.query.pageSize) || 50)
     );
 
+    const startPublishDate = req.query.startPublishDate;
+    const endPublishDate = req.query.endPublishDate;
+
     const notices = await getRecentInsolvencyNotices({
       page,
-      pageSize
+      pageSize,
+      startPublishDate,
+      endPublishDate
     });
 
     res.json({
@@ -86,6 +93,7 @@ app.get("/v1/gazette/insolvency", async (req, res) => {
       : { companyName };
 
     const page = Math.max(1, Number(req.query.page) || 1);
+
     const pageSize = Math.min(
       100,
       Math.max(1, Number(req.query.pageSize) || 10)
@@ -120,6 +128,7 @@ app.get(
       const { companyNumber } = req.params;
 
       const page = Math.max(1, Number(req.query.page) || 1);
+
       const pageSize = Math.min(
         100,
         Math.max(1, Number(req.query.pageSize) || 10)
@@ -147,6 +156,7 @@ app.get(
   }
 );
 
+// Start API server
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, "0.0.0.0", () => {
