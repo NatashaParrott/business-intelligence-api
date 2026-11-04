@@ -1,6 +1,24 @@
 
 const BASE_URL = "https://www.thegazette.co.uk";
 
+// Shared Gazette request
+async function fetchGazette(params) {
+  const url = `${BASE_URL}/insolvency/notice/data.json?${params.toString()}`;
+
+  const response = await fetch(url, {
+    headers: {
+      Accept: "application/json"
+    },
+    signal: AbortSignal.timeout(20000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`The Gazette returned status ${response.status}`);
+  }
+
+  return response.json();
+}
+
 // Search Gazette insolvency notices
 export async function searchInsolvencyNotices({
   companyName,
@@ -20,20 +38,21 @@ export async function searchInsolvencyNotices({
     params.set("text", searchTerm);
   }
 
-  const url = `${BASE_URL}/insolvency/notice/data.json?${params.toString()}`;
+  return fetchGazette(params);
+}
 
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/json"
-    },
-    signal: AbortSignal.timeout(20000)
-  });
+// Retrieve the latest insolvency notices across The Gazette
+export async function getRecentInsolvencyNotices({
+  page = 1,
+  pageSize = 50
+} = {}) {
+  const params = new URLSearchParams();
 
-  if (!response.ok) {
-    throw new Error(`The Gazette returned status ${response.status}`);
-  }
+  params.set("results-page", String(page));
+  params.set("results-page-size", String(pageSize));
+  params.set("sort-by", "latest-date");
 
-  return response.json();
+  return fetchGazette(params);
 }
 
 // Convert Gazette notices into a chronological company timeline
