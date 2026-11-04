@@ -1,8 +1,8 @@
 
 const BASE_URL = "https://api.company-information.service.gov.uk";
 
-// Get company information
-export async function getCompany(companyNumber) {
+// Shared Companies House API request
+async function fetchCompaniesHouse(endpoint) {
   const apiKey = process.env.CH_REST_KEY;
 
   if (!apiKey) {
@@ -13,180 +13,113 @@ export async function getCompany(companyNumber) {
     .from(`${apiKey}:`)
     .toString("base64");
 
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
-  );
+  const response = await fetch(`${BASE_URL}${endpoint}`, {
+    headers: {
+      Authorization: `Basic ${credentials}`,
+      Accept: "application/json"
+    },
+    signal: AbortSignal.timeout(15000)
+  });
 
-  if (response.status === 404) return null;
+  if (response.status === 404) {
+    return null;
+  }
 
   if (!response.ok) {
     throw new Error(`Companies House returned status ${response.status}`);
   }
 
   return response.json();
+}
+
+// Get company information
+export async function getCompany(companyNumber) {
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}`
+  );
 }
 
 // Get company directors and officers
 export async function getCompanyOfficers(companyNumber) {
-  const apiKey = process.env.CH_REST_KEY;
-
-  if (!apiKey) {
-    throw new Error("Companies House API key is not configured");
-  }
-
-  const credentials = Buffer
-    .from(`${apiKey}:`)
-    .toString("base64");
-
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/officers`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}/officers`
   );
-
-  if (!response.ok) {
-    throw new Error(`Companies House returned status ${response.status}`);
-  }
-
-  return response.json();
 }
 
 // Get Persons with Significant Control (PSC)
 export async function getCompanyPSC(companyNumber) {
-  const apiKey = process.env.CH_REST_KEY;
-
-  if (!apiKey) {
-    throw new Error("Companies House API key is not configured");
-  }
-
-  const credentials = Buffer
-    .from(`${apiKey}:`)
-    .toString("base64");
-
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/persons-with-significant-control`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}/persons-with-significant-control`
   );
-
-  if (response.status === 404) return null;
-
-  if (!response.ok) {
-    throw new Error(`Companies House returned status ${response.status}`);
-  }
-
-  return response.json();
 }
 
 // Get company filing history
 export async function getCompanyFilingHistory(companyNumber) {
-  const apiKey = process.env.CH_REST_KEY;
-
-  if (!apiKey) {
-    throw new Error("Companies House API key is not configured");
-  }
-
-  const credentials = Buffer
-    .from(`${apiKey}:`)
-    .toString("base64");
-
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/filing-history`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}/filing-history`
   );
-
-  if (response.status === 404) return null;
-
-  if (!response.ok) {
-    throw new Error(`Companies House returned status ${response.status}`);
-  }
-
-  return response.json();
 }
 
 // Get company charges
 export async function getCompanyCharges(companyNumber) {
-  const apiKey = process.env.CH_REST_KEY;
-
-  if (!apiKey) {
-    throw new Error("Companies House API key is not configured");
-  }
-
-  const credentials = Buffer
-    .from(`${apiKey}:`)
-    .toString("base64");
-
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/charges`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}/charges`
   );
-
-  if (response.status === 404) return null;
-
-  if (!response.ok) {
-    throw new Error(`Companies House returned status ${response.status}`);
-  }
-
-  return response.json();
 }
 
 // Get company insolvency information
 export async function getCompanyInsolvency(companyNumber) {
-  const apiKey = process.env.CH_REST_KEY;
-
-  if (!apiKey) {
-    throw new Error("Companies House API key is not configured");
-  }
-
-  const credentials = Buffer
-    .from(`${apiKey}:`)
-    .toString("base64");
-
-  const response = await fetch(
-    `${BASE_URL}/company/${encodeURIComponent(companyNumber)}/insolvency`,
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        Accept: "application/json"
-      },
-      signal: AbortSignal.timeout(15000)
-    }
+  return fetchCompaniesHouse(
+    `/company/${encodeURIComponent(companyNumber)}/insolvency`
   );
+}
 
-  if (response.status === 404) return null;
+// Get registered office address history
+export async function getCompanyAddressHistory(companyNumber) {
+  const encodedNumber = encodeURIComponent(companyNumber);
 
-  if (!response.ok) {
-    throw new Error(`Companies House returned status ${response.status}`);
+  const [company, filingHistory] = await Promise.all([
+    getCompany(companyNumber),
+    getCompanyFilingHistory(companyNumber)
+  ]);
+
+  if (!company) {
+    return null;
   }
 
-  return response.json();
+  const items = filingHistory?.items || [];
+
+  // Identify registered office address change filings
+  const addressChangeFilings = items
+    .filter((item) => {
+      const filingType = (item.type || "").toUpperCase();
+      const description = (item.description || "").toLowerCase();
+
+      return (
+        filingType === "AD01" ||
+        description.includes("registered office address")
+      );
+    })
+    .map((item) => ({
+      filingType: item.type || null,
+      description: item.description || null,
+      filingDate: item.date || null,
+      actionDate: item.action_date || null,
+      category: item.category || null,
+      transactionId: item.transaction_id || null,
+      documentMetadata: item.links?.document_metadata
+        ? `https://document-api.company-information.service.gov.uk${item.links.document_metadata}`
+        : null
+    }))
+    .sort((a, b) => {
+      return new Date(b.filingDate || 0) - new Date(a.filingDate || 0);
+    });
+
+  return {
+    companyNumber: company.company_number || companyNumber,
+    companyName: company.company_name || null,
+    currentRegisteredAddress: company.registered_office_address || null,
+    addressChangeCount: addressChangeFilings.length,
+    addressChangeFilings
+  };
 }
