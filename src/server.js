@@ -76,7 +76,8 @@ app.get("/v1/gazette/recent", async (req, res) => {
   }
 });
 
-// The Gazette company-related notices only
+// The Gazette company-related notices
+// Supports single-page and all-pages retrieval
 app.get("/v1/gazette/company-notices", async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -89,11 +90,14 @@ app.get("/v1/gazette/company-notices", async (req, res) => {
     const startPublishDate = req.query.startPublishDate;
     const endPublishDate = req.query.endPublishDate;
 
+    const allPages = req.query.allPages === "true";
+
     const notices = await getRecentCompanyNotices({
       page,
       pageSize,
       startPublishDate,
-      endPublishDate
+      endPublishDate,
+      allPages
     });
 
     res.json({
