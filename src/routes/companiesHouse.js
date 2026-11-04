@@ -1,12 +1,14 @@
 
 import express from "express";
+
 import {
   getCompany,
   getCompanyOfficers,
   getCompanyPSC,
   getCompanyFilingHistory,
   getCompanyCharges,
-  getCompanyInsolvency
+  getCompanyInsolvency,
+  getCompanyAddressHistory
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -33,6 +35,34 @@ router.get("/:companyNumber", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve company information"
+    });
+  }
+});
+
+// Get company registered address history
+router.get("/:companyNumber/address-history", async (req, res) => {
+  try {
+    const history = await getCompanyAddressHistory(
+      req.params.companyNumber
+    );
+
+    if (!history) {
+      return res.status(404).json({
+        error: "Company not found"
+      });
+    }
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      data: history
+    });
+
+  } catch (error) {
+    console.error("Companies House address history error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve company address history"
     });
   }
 });
