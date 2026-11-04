@@ -2,17 +2,31 @@
 const BASE_URL = "https://api.company-information.service.gov.uk";
 const DOCUMENT_BASE_URL = "https://document-api.company-information.service.gov.uk";
 
-// Shared Companies House API request
-async function fetchCompaniesHouse(endpoint) {
+const DOCUMENT_FORMATS = [
+  "application/pdf",
+  "application/json",
+  "application/xml",
+  "application/xhtml+xml",
+  "application/zip",
+  "text/csv"
+];
+
+// Create Companies House authentication credentials
+function getCompaniesHouseCredentials() {
   const apiKey = process.env.CH_REST_KEY;
 
   if (!apiKey) {
     throw new Error("Companies House API key is not configured");
   }
 
-  const credentials = Buffer
+  return Buffer
     .from(`${apiKey}:`)
     .toString("base64");
+}
+
+// Shared Companies House API request
+async function fetchCompaniesHouse(endpoint) {
+  const credentials = getCompaniesHouseCredentials();
 
   const response = await fetch(`${BASE_URL}${endpoint}`, {
     headers: {
@@ -88,7 +102,6 @@ export async function getCompanyAddressHistory(companyNumber) {
 
   const items = filingHistory?.items || [];
 
-  // Identify registered office address change filings
   const addressChangeFilings = items
     .filter((item) => {
       const filingType = (item.type || "").toUpperCase();
@@ -101,6 +114,9 @@ export async function getCompanyAddressHistory(companyNumber) {
     })
     .map((item) => {
       const documentMetadata = item.links?.document_metadata || null;
+      const documentId = documentMetadata
+        ? documentMetadata.split("/").filter(Boolean).pop()
+        : null;
 
       return {
         filingType: item.type || null,
@@ -109,6 +125,7 @@ export async function getCompanyAddressHistory(companyNumber) {
         actionDate: item.action_date || null,
         category: item.category || null,
         transactionId: item.transaction_id || null,
+        documentId,
         documentMetadata: documentMetadata
           ? new URL(documentMetadata, DOCUMENT_BASE_URL).toString()
           : null
@@ -124,5 +141,72 @@ export async function getCompanyAddressHistory(companyNumber) {
     currentRegisteredAddress: company.registered_office_address || null,
     addressChangeCount: addressChangeFilings.length,
     addressChangeFilings
+  };
+}
+
+// Get Companies House document metadata
+export async function getCompanyDocumentMetadata(documentId) {
+  const credentials = getCompaniesHouseCredentials();
+
+  const response = await fetch(
+    `${DOCUMENT_BASE_URL}/document/${encodeURIComponent(documentId)}`,
+    {
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        Accept: "application/json"
+      },
+      signal: AbortSignal.timeout(20000)
+    }
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Companies House Document API returned status ${response.status}`
+    );
+  }
+
+  return response.json();
+}
+
+// Get actual Companies House filing document
+export async function getCompanyDocumentContent(
+  documentId,
+  format = "application/pdf"
+) {
+  if (!DOCUMENT_FORMATS.includes(format)) {
+    throw new Error("Unsupported document format");
+  }
+
+  const credentials = getCompaniesHouseCredentials();
+
+  const response = await fetch(
+    `${DOCUMENT_BASE_URL}/document/${encodeURIComponent(documentId)}/content`,
+    {
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        Accept: format
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(45000)
+    }
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Companies House document download returned status ${response.status}`
+    );
+  }
+
+  return {
+    content: Buffer.from(await response.arrayBuffer()),
+    contentType: response.headers.get("content-type") || format
   };
 }
