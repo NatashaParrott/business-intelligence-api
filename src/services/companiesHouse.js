@@ -1,5 +1,6 @@
 
 const BASE_URL = "https://api.company-information.service.gov.uk";
+const DOCUMENT_BASE_URL = "https://document-api.company-information.service.gov.uk";
 
 // Shared Companies House API request
 async function fetchCompaniesHouse(endpoint) {
@@ -74,10 +75,8 @@ export async function getCompanyInsolvency(companyNumber) {
   );
 }
 
-// Get registered office address history
+// Get company registered office address history
 export async function getCompanyAddressHistory(companyNumber) {
-  const encodedNumber = encodeURIComponent(companyNumber);
-
   const [company, filingHistory] = await Promise.all([
     getCompany(companyNumber),
     getCompanyFilingHistory(companyNumber)
@@ -100,17 +99,21 @@ export async function getCompanyAddressHistory(companyNumber) {
         description.includes("registered office address")
       );
     })
-    .map((item) => ({
-      filingType: item.type || null,
-      description: item.description || null,
-      filingDate: item.date || null,
-      actionDate: item.action_date || null,
-      category: item.category || null,
-      transactionId: item.transaction_id || null,
-      documentMetadata: item.links?.document_metadata
-        ? `https://document-api.company-information.service.gov.uk${item.links.document_metadata}`
-        : null
-    }))
+    .map((item) => {
+      const documentMetadata = item.links?.document_metadata || null;
+
+      return {
+        filingType: item.type || null,
+        description: item.description || null,
+        filingDate: item.date || null,
+        actionDate: item.action_date || null,
+        category: item.category || null,
+        transactionId: item.transaction_id || null,
+        documentMetadata: documentMetadata
+          ? new URL(documentMetadata, DOCUMENT_BASE_URL).toString()
+          : null
+      };
+    })
     .sort((a, b) => {
       return new Date(b.filingDate || 0) - new Date(a.filingDate || 0);
     });
