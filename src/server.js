@@ -9,7 +9,8 @@ import companiesHouseRoutes from "./routes/companiesHouse.js";
 import {
   searchInsolvencyNotices,
   getCompanyNoticeTimeline,
-  getRecentInsolvencyNotices
+  getRecentInsolvencyNotices,
+  getRecentCompanyNotices
 } from "./services/gazette.js";
 
 const app = express();
@@ -41,7 +42,6 @@ app.get("/v1/test", (req, res) => {
 app.use("/v1/companies", companiesHouseRoutes);
 
 // The Gazette latest insolvency notices
-// Supports publication date filtering
 app.get("/v1/gazette/recent", async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -72,6 +72,41 @@ app.get("/v1/gazette/recent", async (req, res) => {
 
     res.status(502).json({
       error: "Unable to retrieve recent Gazette notices"
+    });
+  }
+});
+
+// The Gazette company-related notices only
+app.get("/v1/gazette/company-notices", async (req, res) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(req.query.pageSize) || 50)
+    );
+
+    const startPublishDate = req.query.startPublishDate;
+    const endPublishDate = req.query.endPublishDate;
+
+    const notices = await getRecentCompanyNotices({
+      page,
+      pageSize,
+      startPublishDate,
+      endPublishDate
+    });
+
+    res.json({
+      success: true,
+      source: "The Gazette",
+      data: notices
+    });
+
+  } catch (error) {
+    console.error("The Gazette company notices error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to retrieve Gazette company notices"
     });
   }
 });
