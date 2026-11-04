@@ -8,7 +8,9 @@ import {
   getCompanyFilingHistory,
   getCompanyCharges,
   getCompanyInsolvency,
-  getCompanyAddressHistory
+  getCompanyAddressHistory,
+  getCompanyDocumentMetadata,
+  getCompanyDocumentContent
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
@@ -66,6 +68,70 @@ router.get("/:companyNumber/address-history", async (req, res) => {
     });
   }
 });
+
+// Get filing document metadata
+router.get(
+  "/:companyNumber/documents/:documentId",
+  async (req, res) => {
+    try {
+      const metadata = await getCompanyDocumentMetadata(
+        req.params.documentId
+      );
+
+      if (!metadata) {
+        return res.status(404).json({
+          error: "Filing document not found"
+        });
+      }
+
+      res.json({
+        success: true,
+        source: "Companies House",
+        data: metadata
+      });
+
+    } catch (error) {
+      console.error("Companies House document metadata error:", error.message);
+
+      res.status(502).json({
+        error: "Unable to retrieve filing document metadata"
+      });
+    }
+  }
+);
+
+// Download filing document
+router.get(
+  "/:companyNumber/documents/:documentId/content",
+  async (req, res) => {
+    try {
+      const format = req.query.format || "application/pdf";
+
+      const document = await getCompanyDocumentContent(
+        req.params.documentId,
+        format
+      );
+
+      if (!document) {
+        return res.status(404).json({
+          error: "Filing document not found"
+        });
+      }
+
+      res.setHeader("Content-Type", document.contentType);
+      res.setHeader("Content-Disposition", "inline");
+
+      res.send(document.content);
+
+    } catch (error) {
+      console.error("Companies House document download error:", error.message);
+
+      res.status(502).json({
+        error: "Unable to download filing document"
+      });
+    }
+  }
+);
 
 // Get company directors and officers
 router.get("/:companyNumber/officers", async (req, res) => {
