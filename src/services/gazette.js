@@ -9,7 +9,7 @@ async function fetchGazette(params) {
     headers: {
       Accept: "application/json"
     },
-    signal: AbortSignal.timeout(20000)
+    signal: AbortSignal.timeout(45000)
   });
 
   if (!response.ok) {
@@ -90,7 +90,6 @@ export async function searchInsolvencyNotices({
 }
 
 // Retrieve recent insolvency notices across The Gazette
-// Supports publication date filtering
 export async function getRecentInsolvencyNotices({
   page = 1,
   pageSize = 50,
@@ -123,7 +122,6 @@ export async function getRecentCompanyNotices({
   endPublishDate,
   allPages = false
 } = {}) {
-  // Retrieve the requested first page
   const firstPage = await getRecentInsolvencyNotices({
     page,
     pageSize,
@@ -138,19 +136,30 @@ export async function getRecentCompanyNotices({
 
   let pagesRetrieved = 1;
 
-  // Retrieve remaining pages when requested
-  if (allPages && totalPages > 1) {
-    for (let currentPage = page + 1; currentPage <= totalPages; currentPage++) {
-      const results = await getRecentInsolvencyNotices({
-        page: currentPage,
-        pageSize,
-        startPublishDate,
-        endPublishDate
-      });
+  // Retrieve remaining pages simultaneously when requested
+  if (allPages && totalPages > page) {
+    const remainingPages = [];
 
-      entries = entries.concat(getEntries(results));
-      pagesRetrieved++;
+    for (let currentPage = page + 1; currentPage <= totalPages; currentPage++) {
+      remainingPages.push(currentPage);
     }
+
+    const remainingResults = await Promise.all(
+      remainingPages.map((currentPage) =>
+        getRecentInsolvencyNotices({
+          page: currentPage,
+          pageSize,
+          startPublishDate,
+          endPublishDate
+        })
+      )
+    );
+
+    for (const results of remainingResults) {
+      entries = entries.concat(getEntries(results));
+    }
+
+    pagesRetrieved += remainingResults.length;
   }
 
   // Remove duplicate notices using their Gazette ID
