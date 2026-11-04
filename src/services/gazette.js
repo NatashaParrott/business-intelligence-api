@@ -1,7 +1,7 @@
 
 const BASE_URL = "https://www.thegazette.co.uk";
 
-// Shared Gazette request
+// Shared Gazette API request
 async function fetchGazette(params) {
   const url = `${BASE_URL}/insolvency/notice/data.json?${params.toString()}`;
 
@@ -19,7 +19,7 @@ async function fetchGazette(params) {
   return response.json();
 }
 
-// Search Gazette insolvency notices
+// Search Gazette insolvency notices by company name or number
 export async function searchInsolvencyNotices({
   companyName,
   companyNumber,
@@ -41,16 +41,27 @@ export async function searchInsolvencyNotices({
   return fetchGazette(params);
 }
 
-// Retrieve the latest insolvency notices across The Gazette
+// Retrieve recent insolvency notices across The Gazette
+// Supports publication date filtering
 export async function getRecentInsolvencyNotices({
   page = 1,
-  pageSize = 50
+  pageSize = 50,
+  startPublishDate,
+  endPublishDate
 } = {}) {
   const params = new URLSearchParams();
 
   params.set("results-page", String(page));
   params.set("results-page-size", String(pageSize));
   params.set("sort-by", "latest-date");
+
+  if (startPublishDate) {
+    params.set("start-publish-date", startPublishDate);
+  }
+
+  if (endPublishDate) {
+    params.set("end-publish-date", endPublishDate);
+  }
 
   return fetchGazette(params);
 }
@@ -94,9 +105,11 @@ export async function getCompanyNoticeTimeline({
 
     return {
       noticeId: notice.id || null,
+
       companyName: notice.title
         ? notice.title.replace(/\/n/g, "").trim()
         : companyName || null,
+
       companyNumber: companyNumber || null,
       noticeType: notice.category?.["@term"] || null,
       noticeCode: notice["f:notice-code"] || null,
