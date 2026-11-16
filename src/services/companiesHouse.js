@@ -1,4 +1,3 @@
-
 const BASE_URL = "https://api.company-information.service.gov.uk";
 const DOCUMENT_BASE_URL = "https://document-api.company-information.service.gov.uk";
 
@@ -45,6 +44,21 @@ async function fetchCompaniesHouse(endpoint) {
   }
 
   return response.json();
+}
+
+// Search companies by name
+export async function searchCompanies(
+  companyName,
+  itemsPerPage = 10,
+  startIndex = 0
+) {
+  const params = new URLSearchParams({
+    q: companyName,
+    items_per_page: String(itemsPerPage),
+    start_index: String(startIndex)
+  });
+
+  return fetchCompaniesHouse(`/search/companies?${params.toString()}`);
 }
 
 // Get company information
