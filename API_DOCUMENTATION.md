@@ -269,6 +269,75 @@ GET https://business-intelligence-api.onrender.com/v1/companies/15141886/address
 
 This allows the website to display a company's registered address history rather than just its current address.
 
+
+## 4.8 Search companies by name
+
+**Endpoint**
+
+```http
+GET /companies/search?q={companyName}
+```
+
+Allows the website to search Companies House using a company name rather than requiring the director to know their company registration number.
+
+**Example**
+
+```http
+GET https://business-intelligence-api.onrender.com/v1/companies/search?q=SPRINGS%20BFD%20LTD
+```
+
+**Query parameters**
+
+| Parameter | Purpose |
+|---|---|
+| `q` | Company name to search for (minimum 2 characters) |
+| `itemsPerPage` | Number of results to return (default 10, maximum 20) |
+| `startIndex` | Starting position for pagination (default 0) |
+
+**Information returned can include:**
+- Company name
+- Company registration number
+- Company status
+- Company type
+- Incorporation date
+- Registered address
+- Address snippet
+
+**Example response structure**
+
+```json
+{
+  "success": true,
+  "source": "Companies House",
+  "searchTerm": "SPRINGS BFD LTD",
+  "data": {
+    "items": [
+      {
+        "title": "SPRINGS BFD LTD",
+        "company_number": "15141886",
+        "company_status": "active",
+        "company_type": "ltd",
+        "date_of_creation": "2023-09-15",
+        "address_snippet": "2 St. Marys Gate, Chesterfield, England, S41 7TD"
+      }
+    ]
+  }
+}
+```
+
+The example is illustrative. Actual results contain the fields returned by Companies House.
+
+**Recommended website workflow**
+
+1. Director enters their company name.
+2. Website sends the search request to the gateway.
+3. Website displays matching companies.
+4. Director selects the correct company.
+5. Website saves the selected company registration number.
+6. Website uses that registration number to retrieve the full company profile and associated information using the existing gateway endpoints.
+
+**Important:** Use the returned `company_number` as the company's unique identifier. Preserve it exactly as returned, including any letter prefixes.
+
 ---
 
 # 5. Companies House document endpoints
@@ -624,6 +693,7 @@ All current gateway endpoints are under `/v1`. This provides a consistent versio
 
 | Source | Endpoint | Purpose |
 |---|---|---|
+| Companies House | `GET /companies/search` | Search companies by name |
 | Companies House | `GET /companies/{companyNumber}` | Company profile |
 | Companies House | `GET /companies/{companyNumber}/officers` | Directors and officers |
 | Companies House | `GET /companies/{companyNumber}/psc` | Persons with Significant Control |
