@@ -1,7 +1,7 @@
-
 import express from "express";
 
 import {
+  searchCompanies,
   getCompany,
   getCompanyOfficers,
   getCompanyPSC,
@@ -14,6 +14,50 @@ import {
 } from "../services/companiesHouse.js";
 
 const router = express.Router();
+
+// Search companies by name
+router.get("/search", async (req, res) => {
+  try {
+    const companyName =
+      typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+    if (!companyName || companyName.length < 2) {
+      return res.status(400).json({
+        error: "Please provide a company name containing at least 2 characters"
+      });
+    }
+
+    const itemsPerPage = Math.min(
+      20,
+      Math.max(1, Number(req.query.itemsPerPage) || 10)
+    );
+
+    const startIndex = Math.max(
+      0,
+      Number(req.query.startIndex) || 0
+    );
+
+    const results = await searchCompanies(
+      companyName,
+      itemsPerPage,
+      startIndex
+    );
+
+    res.json({
+      success: true,
+      source: "Companies House",
+      searchTerm: companyName,
+      data: results
+    });
+
+  } catch (error) {
+    console.error("Companies House search error:", error.message);
+
+    res.status(502).json({
+      error: "Unable to search Companies House"
+    });
+  }
+});
 
 // Get company information
 router.get("/:companyNumber", async (req, res) => {
