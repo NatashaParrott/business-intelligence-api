@@ -4,7 +4,10 @@ import helmet from "helmet";
 import cors from "cors";
 
 import { authenticate } from "./middleware/authenticate.js";
+
 import companiesHouseRoutes from "./routes/companiesHouse.js";
+import officersRoutes from "./routes/officers.js";
+import disqualifiedOfficersRoutes from "./routes/disqualifiedOfficers.js";
 
 import {
   searchInsolvencyNotices,
@@ -38,8 +41,14 @@ app.get("/v1/test", (req, res) => {
   });
 });
 
-// Companies House REST API
+// Companies House routes
 app.use("/v1/companies", companiesHouseRoutes);
+
+// Officer search and appointment routes
+app.use("/v1/officers", officersRoutes);
+
+// Disqualified officer routes
+app.use("/v1/disqualified-officers", disqualifiedOfficerRoutes);
 
 // The Gazette latest insolvency notices
 app.get("/v1/gazette/recent", async (req, res) => {
@@ -66,7 +75,6 @@ app.get("/v1/gazette/recent", async (req, res) => {
       source: "The Gazette",
       data: notices
     });
-
   } catch (error) {
     console.error("The Gazette recent notices error:", error.message);
 
@@ -77,7 +85,6 @@ app.get("/v1/gazette/recent", async (req, res) => {
 });
 
 // The Gazette company-related notices
-// Supports single-page and all-pages retrieval
 app.get("/v1/gazette/company-notices", async (req, res) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
@@ -105,7 +112,6 @@ app.get("/v1/gazette/company-notices", async (req, res) => {
       source: "The Gazette",
       data: notices
     });
-
   } catch (error) {
     console.error("The Gazette company notices error:", error.message);
 
@@ -149,7 +155,6 @@ app.get("/v1/gazette/insolvency", async (req, res) => {
       source: "The Gazette",
       data: notices
     });
-
   } catch (error) {
     console.error("The Gazette search error:", error.message);
 
@@ -184,7 +189,6 @@ app.get(
         source: "The Gazette",
         data: timeline
       });
-
     } catch (error) {
       console.error("The Gazette timeline error:", error.message);
 
