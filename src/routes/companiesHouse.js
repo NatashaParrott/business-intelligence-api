@@ -1,294 +1,216 @@
-import express from "express";
+const express = require("express");
 
-import {
+const {
   searchCompanies,
   getCompany,
   getCompanyOfficers,
   getCompanyPSC,
+  getCompanyPSCStatements,
   getCompanyFilingHistory,
   getCompanyCharges,
   getCompanyInsolvency,
   getCompanyAddressHistory,
   getCompanyDocumentMetadata,
-  getCompanyDocumentContent
-} from "../services/companiesHouse.js";
+  getCompanyDocumentContent,
+  getCompanyInsolvencyDocuments,
+  getCompanyRegisters,
+  getCompanyUKEstablishments,
+} = require("../services/companiesHouse");
 
 const router = express.Router();
 
 // Search companies by name
-router.get("/search", async (req, res) => {
+router.get("/search", async (req, res, next) => {
   try {
-    const companyName =
-      typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const { q, items_per_page, start_index } = req.query;
 
-    if (!companyName || companyName.length < 2) {
+    if (!q) {
       return res.status(400).json({
-        error: "Please provide a company name containing at least 2 characters"
+        error: "Missing required query parameter: q",
       });
     }
 
-    const itemsPerPage = Math.min(
-      20,
-      Math.max(1, Number(req.query.itemsPerPage) || 10)
+    const result = await searchCompanies(
+      q,
+      items_per_page ? Number(items_per_page) : undefined,
+      start_index ? Number(start_index) : undefined
     );
 
-    const startIndex = Math.max(
-      0,
-      Number(req.query.startIndex) || 0
-    );
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
 
-    const results = await searchCompanies(
-      companyName,
+// Get company profile
+router.get("/:companyNumber", async (req, res, next) => {
+  try {
+    const result = await getCompany(req.params.companyNumber);
+
+    if (!result) {
+      return res.status(404).json({ error: "Company not found" });
+    }
+
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get company address history
+router.get("/:companyNumber/address-history", async (req, res, next) => {
+  try {
+    const result = await getCompanyAddressHistory(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Discover potentially relevant insolvency filings and documents
+router.get("/:companyNumber/insolvency-documents", async (req, res, next) => {
+  try {
+    const result = await getCompanyInsolvencyDocuments(
+      req.params.companyNumber
+    );
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get company filing history
+router.get("/:companyNumber/filing-history", async (req, res, next) => {
+  try {
+    const itemsPerPage = req.query.items_per_page
+      ? Number(req.query.items_per_page)
+      : 25;
+
+    const startIndex = req.query.start_index
+      ? Number(req.query.start_index)
+      : 0;
+
+    const result = await getCompanyFilingHistory(
+      req.params.companyNumber,
       itemsPerPage,
       startIndex
     );
 
-    res.json({
-      success: true,
-      source: "Companies House",
-      searchTerm: companyName,
-      data: results
-    });
-
+    res.json(result);
   } catch (error) {
-    console.error("Companies House search error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to search Companies House"
-    });
+    next(error);
   }
 });
 
-// Get company information
-router.get("/:companyNumber", async (req, res) => {
+// Get company registers
+router.get("/:companyNumber/registers", async (req, res, next) => {
   try {
-    const company = await getCompany(req.params.companyNumber);
-
-    if (!company) {
-      return res.status(404).json({
-        error: "Company not found"
-      });
-    }
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: company
-    });
-
+    const result = await getCompanyRegisters(req.params.companyNumber);
+    res.json(result);
   } catch (error) {
-    console.error("Companies House error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve company information"
-    });
+    next(error);
   }
 });
 
-// Get company registered address history
-router.get("/:companyNumber/address-history", async (req, res) => {
+// Get UK establishments
+router.get("/:companyNumber/uk-establishments", async (req, res, next) => {
   try {
-    const history = await getCompanyAddressHistory(
+    const result = await getCompanyUKEstablishments(
       req.params.companyNumber
     );
-
-    if (!history) {
-      return res.status(404).json({
-        error: "Company not found"
-      });
-    }
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: history
-    });
-
+    res.json(result);
   } catch (error) {
-    console.error("Companies House address history error:", error.message);
+    next(error);
+  }
+});
 
-    res.status(502).json({
-      error: "Unable to retrieve company address history"
-    });
+// Get PSC register
+router.get("/:companyNumber/psc", async (req, res, next) => {
+  try {
+    const result = await getCompanyPSC(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get PSC statements
+router.get("/:companyNumber/psc-statements", async (req, res, next) => {
+  try {
+    const result = await getCompanyPSCStatements(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get company officers
+router.get("/:companyNumber/officers", async (req, res, next) => {
+  try {
+    const result = await getCompanyOfficers(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get company charges
+router.get("/:companyNumber/charges", async (req, res, next) => {
+  try {
+    const result = await getCompanyCharges(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get company insolvency information
+router.get("/:companyNumber/insolvency", async (req, res, next) => {
+  try {
+    const result = await getCompanyInsolvency(req.params.companyNumber);
+    res.json(result);
+  } catch (error) {
+    next(error);
   }
 });
 
 // Get filing document metadata
 router.get(
   "/:companyNumber/documents/:documentId",
-  async (req, res) => {
+  async (req, res, next) => {
     try {
-      const metadata = await getCompanyDocumentMetadata(
+      const result = await getCompanyDocumentMetadata(
+        req.params.companyNumber,
         req.params.documentId
       );
 
-      if (!metadata) {
-        return res.status(404).json({
-          error: "Filing document not found"
-        });
-      }
-
-      res.json({
-        success: true,
-        source: "Companies House",
-        data: metadata
-      });
-
+      res.json(result);
     } catch (error) {
-      console.error("Companies House document metadata error:", error.message);
-
-      res.status(502).json({
-        error: "Unable to retrieve filing document metadata"
-      });
+      next(error);
     }
   }
 );
 
-// Download filing document
+// Get filing document content
 router.get(
   "/:companyNumber/documents/:documentId/content",
-  async (req, res) => {
+  async (req, res, next) => {
     try {
-      const format = req.query.format || "application/pdf";
-
-      const document = await getCompanyDocumentContent(
-        req.params.documentId,
-        format
+      const result = await getCompanyDocumentContent(
+        req.params.companyNumber,
+        req.params.documentId
       );
 
-      if (!document) {
-        return res.status(404).json({
-          error: "Filing document not found"
-        });
+      if (!result) {
+        return res.status(404).json({ error: "Document not found" });
       }
 
-      res.setHeader("Content-Type", document.contentType);
-      res.setHeader("Content-Disposition", "inline");
-
-      res.send(document.content);
-
+      res.set("Content-Type", result.contentType);
+      res.send(result.content);
     } catch (error) {
-      console.error("Companies House document download error:", error.message);
-
-      res.status(502).json({
-        error: "Unable to download filing document"
-      });
+      next(error);
     }
   }
 );
 
-// Get company directors and officers
-router.get("/:companyNumber/officers", async (req, res) => {
-  try {
-    const officers = await getCompanyOfficers(
-      req.params.companyNumber
-    );
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: officers
-    });
-
-  } catch (error) {
-    console.error("Companies House officers error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve company officers"
-    });
-  }
-});
-
-// Get Persons with Significant Control (PSC)
-router.get("/:companyNumber/psc", async (req, res) => {
-  try {
-    const psc = await getCompanyPSC(req.params.companyNumber);
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: psc
-    });
-
-  } catch (error) {
-    console.error("Companies House PSC error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve PSC information"
-    });
-  }
-});
-
-// Get company filing history
-router.get("/:companyNumber/filing-history", async (req, res) => {
-  try {
-    const history = await getCompanyFilingHistory(
-      req.params.companyNumber
-    );
-
-    if (!history) {
-      return res.status(404).json({
-        error: "Filing history not found"
-      });
-    }
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: history
-    });
-
-  } catch (error) {
-    console.error("Companies House filing history error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve filing history"
-    });
-  }
-});
-
-// Get company charges
-router.get("/:companyNumber/charges", async (req, res) => {
-  try {
-    const charges = await getCompanyCharges(
-      req.params.companyNumber
-    );
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: charges
-    });
-
-  } catch (error) {
-    console.error("Companies House charges error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve company charges"
-    });
-  }
-});
-
-// Get company insolvency information
-router.get("/:companyNumber/insolvency", async (req, res) => {
-  try {
-    const insolvency = await getCompanyInsolvency(
-      req.params.companyNumber
-    );
-
-    res.json({
-      success: true,
-      source: "Companies House",
-      data: insolvency
-    });
-
-  } catch (error) {
-    console.error("Companies House insolvency error:", error.message);
-
-    res.status(502).json({
-      error: "Unable to retrieve insolvency information"
-    });
-  }
-});
-
-export default router;
+module.exports = router;
