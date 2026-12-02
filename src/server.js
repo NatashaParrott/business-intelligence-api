@@ -48,7 +48,7 @@ app.use("/v1/companies", companiesHouseRoutes);
 app.use("/v1/officers", officersRoutes);
 
 // Disqualified officer routes
-app.use("/v1/disqualified-officers", disqualifiedOfficerRoutes);
+app.use("/v1/disqualified-officers", disqualifiedOfficersRoutes);
 
 // The Gazette latest insolvency notices
 app.get("/v1/gazette/recent", async (req, res) => {
