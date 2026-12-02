@@ -1,6 +1,6 @@
-const express = require("express");
+import express from "express";
 
-const {
+import {
   searchCompanies,
   getCompany,
   getCompanyOfficers,
@@ -14,8 +14,8 @@ const {
   getCompanyDocumentContent,
   getCompanyInsolvencyDocuments,
   getCompanyRegisters,
-  getCompanyUKEstablishments,
-} = require("../services/companiesHouse");
+  getCompanyUKEstablishments
+} from "../services/companiesHouse.js";
 
 const router = express.Router();
 
@@ -26,14 +26,14 @@ router.get("/search", async (req, res, next) => {
 
     if (!q) {
       return res.status(400).json({
-        error: "Missing required query parameter: q",
+        error: "Missing required query parameter: q"
       });
     }
 
     const result = await searchCompanies(
       q,
-      items_per_page ? Number(items_per_page) : undefined,
-      start_index ? Number(start_index) : undefined
+      items_per_page ? Number(items_per_page) : 10,
+      start_index ? Number(start_index) : 0
     );
 
     res.json(result);
@@ -67,7 +67,7 @@ router.get("/:companyNumber/address-history", async (req, res, next) => {
   }
 });
 
-// Discover potentially relevant insolvency filings and documents
+// Discover potentially relevant insolvency filings
 router.get("/:companyNumber/insolvency-documents", async (req, res, next) => {
   try {
     const result = await getCompanyInsolvencyDocuments(
@@ -175,30 +175,32 @@ router.get("/:companyNumber/insolvency", async (req, res, next) => {
 });
 
 // Get filing document metadata
-router.get(
-  "/:companyNumber/documents/:documentId",
-  async (req, res, next) => {
-    try {
-      const result = await getCompanyDocumentMetadata(
-        req.params.companyNumber,
-        req.params.documentId
-      );
+router.get("/:companyNumber/documents/:documentId", async (req, res, next) => {
+  try {
+    const result = await getCompanyDocumentMetadata(
+      req.params.documentId
+    );
 
-      res.json(result);
-    } catch (error) {
-      next(error);
+    if (!result) {
+      return res.status(404).json({ error: "Document not found" });
     }
+
+    res.json(result);
+  } catch (error) {
+    next(error);
   }
-);
+});
 
 // Get filing document content
 router.get(
   "/:companyNumber/documents/:documentId/content",
   async (req, res, next) => {
     try {
+      const format = req.query.format || "application/pdf";
+
       const result = await getCompanyDocumentContent(
-        req.params.companyNumber,
-        req.params.documentId
+        req.params.documentId,
+        format
       );
 
       if (!result) {
@@ -213,4 +215,4 @@ router.get(
   }
 );
 
-module.exports = router;
+export default router;
